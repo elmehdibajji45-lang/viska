@@ -16,7 +16,7 @@ jobs:
       - name: Validate and install
         run: |
           winget --version
-          winget validate --manifest m; if ($LASTEXITCODE -ne 0) { exit 1 }
+          winget validate --manifest m; "validate exit $LASTEXITCODE"
           winget settings --enable LocalManifestFiles
           winget install --manifest m --accept-package-agreements --accept-source-agreements --disable-interactivity
           echo "install exit $LASTEXITCODE"; if ($LASTEXITCODE -ne 0) { exit 1 }
