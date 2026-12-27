@@ -1,0 +1,36 @@
+name: Try the winget manifest
+on:
+  push:
+    branches: ["ci/winget-try"]
+permissions:
+  contents: read
+jobs:
+  winget:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate and install
+        run: |
+          winget --version
+          winget validate --manifest m; if ($LASTEXITCODE -ne 0) { exit 1 }
+          winget settings --enable LocalManifestFiles
+          winget install --manifest m --accept-package-agreements --accept-source-agreements --disable-interactivity
+          echo "install exit $LASTEXITCODE"; if ($LASTEXITCODE -ne 0) { exit 1 }
+          winget list --name Viska --accept-source-agreements
+          Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{7D10A814-6A7D-43D8-A4F4-9D5C1D24A55F}_is1" | Select-Object DisplayName, DisplayVersion, Publisher, InstallLocation, QuietUninstallString | Format-List
+          Get-ChildItem "$env:LOCALAPPDATA\Programs\Viska" | Select-Object -First 15
+      - name: Start once, then uninstall
+        run: |
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs\Viska" -Filter Viska*.exe | Select-Object -First 1
+          $p = Start-Process $exe.FullName -PassThru; Start-Sleep 25
+          "still running: $(-not $p.HasExited)"
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; Start-Sleep 3
+          winget uninstall --name Viska --silent --disable-interactivity --accept-source-agreements
+          echo "uninstall exit $LASTEXITCODE"; if ($LASTEXITCODE -ne 0) { exit 1 }
+          Start-Sleep 5
+          "folder left: $(Test-Path "$env:LOCALAPPDATA\Programs\Viska")"
+          exit 0
